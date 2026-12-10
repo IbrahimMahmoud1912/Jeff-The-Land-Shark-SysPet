@@ -22,11 +22,17 @@ C Personality
 name, the way it talks and habit
 
 OUR PET NAME IS : Jeff The Land Shark
- 
+When Jeff is happy, he jumps and dance and sing a song . 
+When he is tired, he lay on his back catching his breath and make a sound . 
+When Jeff is hungry hey jumps and eat a fish. 
+When he feels feverish he moves around on a Leash and make noises .
+When he is worried he stands on his little feet And but his hands on his head . 
+When he is sleepy he goes under the bed with his eye mask .
 
 
 D Extra metric
 
-
+zombie processes, open files, users, USB devices
 
 E Report style
+
