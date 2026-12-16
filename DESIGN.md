@@ -69,6 +69,6 @@ Interactive chart (click a card):
  
 Table: a table of mood changes in the last hour (time, old mood, new mood, reason), shown under the chart or in the report page.
 
-![UI design](evidence\images\design.jpeg)
+![UI design](evidence/images/design.jpeg)
 
 Style: 
