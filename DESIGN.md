@@ -68,5 +68,7 @@ Interactive chart (click a card):
 - Each chart draws that metric's threshold as a horizontal line.
  
 Table: a table of mood changes in the last hour (time, old mood, new mood, reason), shown under the chart or in the report page.
- 
-Style:
+
+![UI design](evidence\images\design.jpeg)
+
+Style: 
