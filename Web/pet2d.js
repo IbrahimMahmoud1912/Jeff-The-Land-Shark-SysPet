@@ -101,7 +101,7 @@ class SharkPet {
     // night + dream state
     this.night = false; this.nightAmt = 0;
     this.dreamMood = null; this.dreamShown = "Happy"; this.dreamAmt = 0; this.dreamT0 = 0;
-    this.onDream = null;            // callback(moodOrNull) so the page can highlight the dreamed mood
+    this.dreamAbout = "Happy"; this.dreamSeq = DREAM_ORDER; this.onDream = null;            // callback(moodOrNull) so the page can highlight the dreamed mood
     this.mini = null;
     this.stars = Array.from({ length: 70 }, (_, i) => [((i * 97) % 100) / 100, (((i * 53) % 100) / 100) * 0.72, 0.6 + ((i * 31) % 10) / 8, i * 1.7]);
     if (!this.container) return;
@@ -199,8 +199,8 @@ class SharkPet {
     this.dreamAmt += ((dreaming ? 1 : 0) - this.dreamAmt) * (1 - Math.exp(-dt * 2.5));
     let m = null;
     if (dreaming) {
-      if (!this.dreamMood) this.dreamT0 = t;                       // fall asleep -> dream starts from the first mood
-      m = DREAM_ORDER[Math.floor((t - this.dreamT0) / DREAM_SECS) % DREAM_ORDER.length];
+      // the dream follows the REAL mood computed from the numbers (no random cycling)
+      m = DREAM_ORDER.includes(this.dreamAbout) ? this.dreamAbout : "Happy";
       this.dreamShown = m;
     }
     if (m !== this.dreamMood) { this.dreamMood = m; if (this.onDream) this.onDream(m); }

@@ -28,6 +28,10 @@ function isNightNow() {
 let selectedMetric = "cpu";
 let lastHourRows = [];
 let currentMood = "Happy";
+// --- stability: a new mood must be seen for HOLD_POLLS polls in a row before Jeff switches (Scared is instant)
+const HOLD_POLLS = 3;            // 3 polls x 5 s = 15 s
+const SCARED_SECS = 20;          // a guard alert keeps Jeff scared for this long only
+let pendingMood = null, pendingCount = 0;
 const moodTransitions = [];
 
 const soundBtn = document.getElementById("sound-toggle");
@@ -54,6 +58,7 @@ pet3D.onDream = (m) => {
 // Click a mood pill to preview that mood for 20 seconds.
 document.querySelectorAll(".pill").forEach((pill) => {
   pill.addEventListener("click", () => {
+    if (isNightNow()) return;                 // Jeff is asleep - no waking him with previews
     manualMood = pill.dataset.mood;
     manualUntil = Date.now() + 20000;
     pet3D.setMood(manualMood);
@@ -229,7 +234,7 @@ async function pollSystem() {
 
     // Guard is "scared" if it raised a SCARED alert within the last 60 s of collector time
     const latestEpoch = parseInt(parsedRows[parsedRows.length - 1][1], 10) || Math.floor(Date.now() / 1000);
-    const recentScared = alerts.filter((a) => a.mood.toUpperCase() === "SCARED" && latestEpoch - a.epoch <= 60).pop();
+    const recentScared = alerts.filter((a) => a.mood.toUpperCase() === "SCARED" && latestEpoch - a.epoch <= SCARED_SECS).pop();
     let guard = recentScared
       ? { status: "SCARED", reason: recentScared.details }
       : { status: "SAFE", reason: "All checks clear." };
@@ -254,8 +259,9 @@ async function pollSystem() {
     }
     if (predReasonEl) predReasonEl.textContent = brain.reason;
 
-    const last60 = lastHourRows.slice(-60);
-    const isSleeping = last60.length >= 60 && last60.every((r) => parseFloat(r[2]) < 10);
+    // Sleeping (DESIGN.md): cpu <= 1 (rounded reading) for 5 real minutes = 60 samples
+    const winRows = lastHourRows.filter((r) => latestEpoch - (parseInt(r[1], 10) || 0) <= 300);
+    const isSleeping = winRows.length >= 55 && winRows.every((r) => parseFloat(r[2]) <= 1);
 
     let nextMood = "Happy";
     let reason = "All metrics within healthy thresholds.";
@@ -280,14 +286,17 @@ async function pollSystem() {
       reason = "CPU < 10% for 5 consecutive minutes (60N).";
     }
 
-    if (nextMood !== currentMood) {
-      moodTransitions.unshift({
-        oldMood: currentMood,
-        newMood: nextMood,
-        reason
-      });
-      currentMood = nextMood;
-      renderMoodTable();
+    // debounce: only switch after the same candidate was seen HOLD_POLLS times (Scared switches at once)
+    if (nextMood === currentMood) {
+      pendingMood = null; pendingCount = 0;
+    } else {
+      if (nextMood === pendingMood) pendingCount++; else { pendingMood = nextMood; pendingCount = 1; }
+      if (nextMood === "Scared" || pendingCount >= HOLD_POLLS) {
+        moodTransitions.unshift({ oldMood: currentMood, newMood: nextMood, reason });
+        currentMood = nextMood;
+        pendingMood = null; pendingCount = 0;
+        renderMoodTable();
+      }
     }
 
     if (typeof pet3D.setExtraMetricState === "function") {
@@ -319,11 +328,12 @@ async function pollSystem() {
 // A security scare (Scared) still wakes Jeff up at night.
 function refreshPet() {
   const night = isNightNow();
-  const manualActive = manualMood && Date.now() < manualUntil;
+  const manualActive = !night && manualMood && Date.now() < manualUntil;   // previews only by day
   let shown = currentMood;
-  if (night && currentMood !== "Scared") shown = "Sleeping";
+  if (night) shown = "Sleeping";            // at night Jeff ALWAYS sleeps (even a scare becomes a nightmare)
   if (manualActive) shown = manualMood;
 
+  pet3D.dreamAbout = currentMood;           // what he dreams about first
   pet3D.setNight(night);
   pet3D.setMood(shown);
 
