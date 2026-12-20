@@ -1,6 +1,5 @@
 #!/bin/bash
-
-PROJECT_DIR="$HOME/jeff"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HASH_FILE="$PROJECT_DIR/guard/hash.txt"
 ALERT_FILE="$PROJECT_DIR/data/alerts.log"
 PORTS_FILE="$PROJECT_DIR/guard/ports.txt"
@@ -8,7 +7,7 @@ AUTH_LOG="/var/log/auth.log"
 
 CPU_LIMIT=50
 INTERVAL=5
-KNOWN_PROCS="bash sh sleep awk sed grep ss ps sha256sum"
+KNOWN_PROCS="bash sh sleep awk sed grep yes ps sha256sum"
 
 # Important project files to watch (unmatched globs and missing files are skipped)
 WATCH_FILES=(
