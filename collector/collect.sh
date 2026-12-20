@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env bash 
 # SysPet - SENSES: samples the machine every N seconds and appends one line to the log.
 # Format: time|epoch|cpu_pct|mem_pct|disk_free_pct|load1|temp_c|open_files
 set -u
@@ -39,12 +39,12 @@ get_load1() { cut -d' ' -f1 /proc/loadavg; }
 # ---- Temperature in C, or NA (normal in WSL / VM / containers) ---------------
 get_temp() {
   local f best=""
-  for f in /sys/class/thermal/thermal_zone*/temp; do
+  for f in /sys/class/thermal/thermal_zone*/temp; do  #mn el kernal  
     [[ -r "$f" ]] || continue
     local v; v=$(cat "$f" 2>/dev/null) || continue
     [[ "$v" =~ ^[0-9]+$ ]] && { best=$(( v/1000 )); break; }
   done
-  if [[ -z "$best" ]] && command -v sensors >/dev/null 2>&1; then
+  if [[ -z "$best" ]] && command -v sensors >/dev/null 2>&1; then # lw mal2a4 haga fe el kernal 
     best=$(sensors 2>/dev/null | awk '/^(Package id 0|Tctl|CPU|temp1):/{gsub(/[^0-9.]/,"",$0); print int($0); exit}')
   fi
   echo "${best:-NA}"
