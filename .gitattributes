@@ -1,0 +1,4 @@
+# keep LF line endings on every machine (Windows CRLF breaks the shebang)
+*.sh        text eol=lf
+*.env       text eol=lf
+*.md        text eol=lf

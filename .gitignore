@@ -1,0 +1,3 @@
+# live data produced by each machine: never commit (copy the useful lines into evidence/ instead)
+data/
+*.tmp

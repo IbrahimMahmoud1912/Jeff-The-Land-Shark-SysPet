@@ -1,4 +1,4 @@
-#!/usr/bin/env bash 
+#!/usr/bin/env bash
 # SysPet - SENSES: samples the machine every N seconds and appends one line to the log.
 # Format: time|epoch|cpu_pct|mem_pct|disk_free_pct|load1|temp_c|open_files
 set -u
@@ -30,7 +30,12 @@ get_mem() {
 
 # ---- Disk free %: 100 - used% of DISK_PATH -----------------------------------
 get_disk_free() {
-  df -P "$DISK_PATH" 2>/dev/null | awk 'NR==2{gsub("%","",$5); print 100-$5}'
+  local v
+  v=$(df -P "$DISK_PATH" 2>/dev/null | awk 'NR==2{gsub("%","",$5); print 100-$5}')
+  if [[ -z "$v" ]]; then            # path missing: never log an empty value
+    v=$(df -P / 2>/dev/null | awk 'NR==2{gsub("%","",$5); print 100-$5}')
+  fi
+  echo "${v:-100}"
 }
 
 # ---- Load average (1 minute) --------------------------------------------------
@@ -45,7 +50,8 @@ get_temp() {
     [[ "$v" =~ ^[0-9]+$ ]] && { best=$(( v/1000 )); break; }
   done
   if [[ -z "$best" ]] && command -v sensors >/dev/null 2>&1; then # lw mal2a4 haga fe el kernal 
-    best=$(sensors 2>/dev/null | awk '/^(Package id 0|Tctl|CPU|temp1):/{gsub(/[^0-9.]/,"",$0); print int($0); exit}')
+        best=$(sensors 2>/dev/null | awk '/^(Package id 0|Tctl|CPU|temp1):/ {
+      if (match($0, /\+[0-9]+(\.[0-9]+)?/)) { print int(substr($0, RSTART+1, RLENGTH-1)); exit } }')
   fi
   echo "${best:-NA}"
 }

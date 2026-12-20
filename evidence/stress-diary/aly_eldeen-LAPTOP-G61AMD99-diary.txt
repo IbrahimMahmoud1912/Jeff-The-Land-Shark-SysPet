@@ -1,0 +1,11 @@
+user=aly_eldeen host=LAPTOP-G61AMD99
+23:36:17 CPU: start -> 8 x 'yes > /dev/null &' (of 16 cores) for 120s
+23:38:17 CPU: stopped
+23:38:47 DISK: start -> fallocate -l 1G /home/aly_eldeen/syspet_big.tmp  (free before: 99%)
+23:38:47 DISK: file created (free now: 99%)
+23:39:47 DISK: file deleted
+23:40:17 MEMORY: start -> fill 3490MB of RAM via /dev/shm/syspet_mem.tmp for 60s
+23:40:19 MEMORY: filled (mem_pct should be higher now; if it stays under FEVER_MEM=75, run collect.sh with a lower FEVER_MEM for this test)
+23:41:19 MEMORY: released
+23:41:19 HISTORY: 62 lines saved to /mnt/d/Aast/Term  5 CS/Operating Systems/project/Git-pro/evidence/stress-diary/aly_eldeen-LAPTOP-G61AMD99-history.csv
+23:41:19 ALL TESTS DONE: wait 30s, then Ctrl+C the collector
