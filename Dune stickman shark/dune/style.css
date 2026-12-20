@@ -124,6 +124,17 @@ body {
   box-shadow: 0 0 12px rgba(125, 211, 252, 0.7);
 }
 
+.pill.dreaming {
+  color: #e0e7ff;
+  background: rgba(99, 102, 241, 0.55);
+  border-color: #a5b4fc;
+  box-shadow: 0 0 12px rgba(165, 180, 252, 0.7);
+}
+
+.pill.dreaming.active {
+  color: #e0e7ff;
+}
+
 .stage-wrapper {
   position: relative;
   flex: 1;

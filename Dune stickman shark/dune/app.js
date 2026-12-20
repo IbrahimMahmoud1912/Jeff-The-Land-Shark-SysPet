@@ -1,3 +1,5 @@
+// Page lives in <project>/web/, the backend writes to <project>/data/
+const DATA_BASE = "../data/";
 const pet3D = new SharkPet("pet-3d-canvas");
 let manualMood = null;
 let manualUntil = 0;
@@ -11,6 +13,18 @@ const METRIC_META = {
   files: { label: "Open Files",        idx: 7, threshold: 1200, unit: "",   color: "#2563eb" }
 };
 
+// ===== Night mode: from NIGHT_START:00 to NIGHT_END:00 (browser local time) Jeff sleeps and dreams =====
+const NIGHT_START = 20;
+const NIGHT_END = 6;
+let timeMode = "auto";            // "auto" | "night" | "day"  (button in the header, to preview without waiting)
+
+function isNightNow() {
+  if (timeMode === "night") return true;
+  if (timeMode === "day") return false;
+  const h = new Date().getHours();
+  return h >= NIGHT_START || h < NIGHT_END;
+}
+
 let selectedMetric = "cpu";
 let lastHourRows = [];
 let currentMood = "Happy";
@@ -23,6 +37,19 @@ if (soundBtn) {
     e.target.textContent = pet3D.soundEnabled ? "🔊 Sound: ON" : "🔇 Sound: OFF";
   });
 }
+
+const nightBtn = document.getElementById("night-toggle");
+if (nightBtn) {
+  nightBtn.addEventListener("click", () => {
+    timeMode = timeMode === "auto" ? "night" : timeMode === "night" ? "day" : "auto";
+    refreshPet();
+  });
+}
+
+// the pet tells us which mood it is dreaming about -> highlight that pill
+pet3D.onDream = (m) => {
+  document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("dreaming", !!m && p.dataset.mood === m));
+};
 
 // Click a mood pill to preview that mood for 20 seconds.
 document.querySelectorAll(".pill").forEach((pill) => {
@@ -88,7 +115,7 @@ function renderChart() {
   if (points.length < 2) {
     ctx.fillStyle = "#627d98";
     ctx.font = "14px sans-serif";
-    ctx.fillText("Waiting for collector samples in ./data/history.csv...", pad.left, H / 2);
+    ctx.fillText("Waiting for collector samples in data/history.csv...", pad.left, H / 2);
     return;
   }
 
@@ -174,8 +201,9 @@ function applyRowData(rows) {
 
 async function pollSystem() {
   try {
-    const res = await fetch("./data/history.csv?t=" + Date.now());
-    if (!res.ok) throw new Error("history.csv not found yet");
+    let res = await fetch(DATA_BASE + "history.csv?t=" + Date.now());
+    if (!res.ok) res = await fetch(DATA_BASE + "cpu.csv?t=" + Date.now());   // collector default name
+    if (!res.ok) throw new Error("history.csv / cpu.csv not found yet");
 
     const text = await res.text();
     const lines = text
@@ -189,11 +217,22 @@ async function pollSystem() {
     const parsedRows = lines.map((l) => l.split("|").map((s) => s.trim()));
     const { cpu, mem, diskFree, load1, openFiles } = applyRowData(parsedRows);
 
-    let guard = { status: "SAFE", reason: "No security threats detected." };
+    // Shared alerts file written by collect/alert.sh AND guard.sh:
+    //   collector: time|epoch|mood|metric|value|reason
+    //   guard:     time|epoch|SCARED|detail
+    let alertLines = [];
     try {
-      const gRes = await fetch("./data/security.json?t=" + Date.now());
-      if (gRes.ok) guard = await gRes.json();
+      const aRes = await fetch(DATA_BASE + "alerts.log?t=" + Date.now());
+      if (aRes.ok) alertLines = (await aRes.text()).replace(/\r/g, "").trim().split("\n").filter(Boolean);
     } catch (_) {}
+    const alerts = alertLines.map(parseAlert);
+
+    // Guard is "scared" if it raised a SCARED alert within the last 60 s of collector time
+    const latestEpoch = parseInt(parsedRows[parsedRows.length - 1][1], 10) || Math.floor(Date.now() / 1000);
+    const recentScared = alerts.filter((a) => a.mood.toUpperCase() === "SCARED" && latestEpoch - a.epoch <= 60).pop();
+    let guard = recentScared
+      ? { status: "SCARED", reason: recentScared.details }
+      : { status: "SAFE", reason: "All checks clear." };
 
     const guardEl = document.getElementById("guard-status");
     if (guardEl) {
@@ -203,7 +242,7 @@ async function pollSystem() {
 
     let brain = { mood: "Happy", reason: "All metrics stable." };
     try {
-      const bRes = await fetch("./data/prediction.json?t=" + Date.now());
+      const bRes = await fetch(DATA_BASE + "prediction.json?t=" + Date.now());
       if (bRes.ok) brain = await bRes.json();
     } catch (_) {}
 
@@ -251,45 +290,60 @@ async function pollSystem() {
       renderMoodTable();
     }
 
-    const manualActive = manualMood && Date.now() < manualUntil;
-    pet3D.setMood(manualActive ? manualMood : currentMood);
     if (typeof pet3D.setExtraMetricState === "function") {
       pet3D.setExtraMetricState(openFiles);
     }
-
-    document.querySelectorAll(".pill").forEach((p) => {
-      p.classList.toggle("active", p.dataset.mood === (manualActive ? manualMood : currentMood));
-    });
+    refreshPet();
 
     renderChart();
 
-    try {
-      const eRes = await fetch("./data/error_log?t=" + Date.now());
-      if (eRes.ok) {
-        const errLines = (await eRes.text()).trim().split("\n").filter(Boolean);
-        const last7 = errLines.slice(-7).reverse();
-        const countEl = document.getElementById("alert-count");
-        if (countEl) countEl.textContent = `${errLines.length} total`;
-        const tbody = document.getElementById("error-log-body");
-        if (tbody && last7.length) {
-          tbody.innerHTML = last7
-            .map((line) => {
-              const [t, m, met, det] = line.split("|");
-              return `<tr><td>${t || ""}</td><td><strong>${m || ""}</strong></td><td><code>${met || ""}</code></td><td>${det || ""}</td></tr>`;
-            })
-            .join("");
-        }
-      }
-    } catch (_) {}
+    const last7 = alerts.slice(-7).reverse();
+    const countEl = document.getElementById("alert-count");
+    if (countEl) countEl.textContent = `${alerts.length} total`;
+    const tbody = document.getElementById("error-log-body");
+    if (tbody && last7.length) {
+      tbody.innerHTML = last7
+        .map((a) => `<tr><td>${a.time}</td><td><strong>${a.mood}</strong></td><td><code>${a.metric}</code></td><td>${a.details}</td></tr>`)
+        .join("");
+    }
   } catch (_) {
     if (!lastHourRows.length) {
       applyRowData([["--:--:--", "0", "NaN", "NaN", "NaN", "NaN", "NaN", "NaN"]]);
-      document.querySelectorAll(".pill").forEach((p) => {
-        p.classList.toggle("active", p.dataset.mood === currentMood);
-      });
+      refreshPet();
       renderChart();
     }
   }
+}
+
+// Decides what the pet shows: real mood by day, Sleeping (+ dream) at night.
+// A security scare (Scared) still wakes Jeff up at night.
+function refreshPet() {
+  const night = isNightNow();
+  const manualActive = manualMood && Date.now() < manualUntil;
+  let shown = currentMood;
+  if (night && currentMood !== "Scared") shown = "Sleeping";
+  if (manualActive) shown = manualMood;
+
+  pet3D.setNight(night);
+  pet3D.setMood(shown);
+
+  document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p.dataset.mood === shown));
+
+  if (nightBtn) {
+    nightBtn.textContent =
+      timeMode === "night" ? "🌙 Night (forced)" :
+      timeMode === "day"   ? "☀️ Day (forced)" :
+      night ? "🌙 Auto (night)" : "☀️ Auto (day)";
+  }
+}
+
+function parseAlert(line) {
+  const f = line.split("|").map((x) => x.trim());
+  const epoch = parseInt(f[1], 10) || 0;
+  if (f.length >= 6) return { time: f[0], epoch, mood: f[2], metric: f[3], details: f[5] };
+  // guard format: detail looks like "file_changed:/path" or "new_port:8080"
+  const detail = f.slice(3).join("|");
+  return { time: f[0], epoch, mood: f[2] || "", metric: detail.split(":")[0], details: detail };
 }
 
 function renderMoodTable() {
@@ -308,5 +362,6 @@ function renderMoodTable() {
     .join("");
 }
 
+setInterval(refreshPet, 1000);
 setInterval(pollSystem, 5000);
 pollSystem();

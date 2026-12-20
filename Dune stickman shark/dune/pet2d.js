@@ -13,6 +13,9 @@ const NEUTRAL = {
   vFish: 0, vThermo: 0, vSteam: 0, vZzz: 0, vBang: 0, vSweat: 0, vHearts: 0, vBlanket: 0, vCap: 0, vDrool: 0, vBubble: 0
 };
 const KEYS = Object.keys(NEUTRAL);
+// Night / dream settings: while Jeff sleeps at night, his dream bubble plays these moods one after another.
+const DREAM_ORDER = ["Happy", "Hungry", "Tired", "Worried", "Feverish", "Scared"];
+const DREAM_SECS = 6;   // seconds per dream mood
 const P = (o) => Object.assign({}, NEUTRAL, o);
 const bump = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const faceDir = (v) => Math.tanh(v * 5);
@@ -95,6 +98,12 @@ class SharkPet {
     this.kick = { mood: "Happy", t0: -99 };
     this.blinkAt = 2; this.blinkT = -1;
     this.t0 = performance.now(); this.last = 0; this.audio = null;
+    // night + dream state
+    this.night = false; this.nightAmt = 0;
+    this.dreamMood = null; this.dreamShown = "Happy"; this.dreamAmt = 0; this.dreamT0 = 0;
+    this.onDream = null;            // callback(moodOrNull) so the page can highlight the dreamed mood
+    this.mini = null;
+    this.stars = Array.from({ length: 70 }, (_, i) => [((i * 97) % 100) / 100, (((i * 53) % 100) / 100) * 0.72, 0.6 + ((i * 31) % 10) / 8, i * 1.7]);
     if (!this.container) return;
     this.canvas = document.createElement("canvas");
     this.canvas.style.cssText = "width:100%;height:100%;display:block";
@@ -119,6 +128,8 @@ class SharkPet {
     this.kick = { mood: m, t0: (performance.now() - this.t0) / 1000 };
     if (this.soundEnabled) this.playMoodSound(m);
   }
+
+  setNight(on) { this.night = !!on; }
 
   setExtraMetricState(n) { this.extraMetricStress = (Number(n) || 0) > 1200; }
 
@@ -175,8 +186,95 @@ class SharkPet {
     requestAnimationFrame(() => this.loop());
     try {
       const t = (performance.now() - this.t0) / 1000, dt = Math.min(t - this.last, 0.1); this.last = t;
+      this.updateDream(t, dt);
       this.draw(this.blend(t, dt), t);
     } catch (e) { console.error("draw error:", e); }
+  }
+
+  /* ---------- night + dream ---------- */
+  updateDream(t, dt) {
+    const k = 1 - Math.exp(-dt * 1.6);
+    this.nightAmt += ((this.night ? 1 : 0) - this.nightAmt) * k;
+    const dreaming = this.night && this.mood === "Sleeping";
+    this.dreamAmt += ((dreaming ? 1 : 0) - this.dreamAmt) * (1 - Math.exp(-dt * 2.5));
+    let m = null;
+    if (dreaming) {
+      if (!this.dreamMood) this.dreamT0 = t;                       // fall asleep -> dream starts from the first mood
+      m = DREAM_ORDER[Math.floor((t - this.dreamT0) / DREAM_SECS) % DREAM_ORDER.length];
+      this.dreamShown = m;
+    }
+    if (m !== this.dreamMood) { this.dreamMood = m; if (this.onDream) this.onDream(m); }
+    // advance the little dream-Jeff while the bubble is visible
+    if (this.dreamAmt > 0.01) {
+      const mini = this.getMini();
+      if (mini.mood !== this.dreamShown) { mini.mood = this.dreamShown; mini.kick = { mood: this.dreamShown, t0: t }; }
+      mini.draw(mini.blend(t, dt), t);
+    }
+  }
+
+  getMini() {
+    if (!this.mini) {
+      const m = Object.create(SharkPet.prototype);
+      m.W = 310; m.H = 240; m.dpr = this.dpr || 1;
+      m.canvas = document.createElement("canvas");
+      m.canvas.width = m.W * m.dpr; m.canvas.height = m.H * m.dpr;
+      m.ctx = m.canvas.getContext("2d");
+      m.mood = "Happy"; m.w = {}; MOODS.forEach((x) => (m.w[x] = x === "Happy" ? 1 : 0));
+      m.kick = { mood: "Happy", t0: -99 }; m.blinkAt = 2; m.blinkT = -1; m.extraMetricStress = false;
+      this.mini = m;
+    }
+    return this.mini;
+  }
+
+  drawNightBg(g, W, H, t, s) {
+    const a = this.nightAmt;
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, `rgba(4,6,22,${0.94 * a})`); sky.addColorStop(1, `rgba(16,22,58,${0.88 * a})`);
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    for (const [x, y, r, ph] of this.stars) {
+      const tw = 0.35 + 0.65 * Math.pow(Math.sin(t * 1.3 + ph), 2);
+      g.globalAlpha = a * tw; g.fillStyle = "#e0e7ff"; g.beginPath(); g.arc(x * W, y * H, r * Math.max(0.7, s), 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    // moon with soft glow
+    const mx = W * 0.88, my = H * 0.14, mr = 26 * Math.max(0.7, s);
+    const glow = g.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 3);
+    glow.addColorStop(0, `rgba(254,243,199,${0.35 * a})`); glow.addColorStop(1, "rgba(254,243,199,0)");
+    g.fillStyle = glow; g.beginPath(); g.arc(mx, my, mr * 3, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = a; g.fillStyle = "#fef3c7"; g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(180,160,110,0.35)";
+    [[-0.35, -0.2, 0.22], [0.25, 0.15, 0.3], [-0.1, 0.5, 0.14]].forEach(([dx, dy, dr]) => { g.beginPath(); g.arc(mx + dx * mr, my + dy * mr, dr * mr, 0, Math.PI * 2); g.fill(); });
+    g.globalAlpha = 1;
+  }
+
+  drawDream(g, t, hc, s) {
+    const a = this.dreamAmt; if (a < 0.01) return;
+    const W = this.W, H = this.H;
+    const rx = 150 * s, ry = 116 * s;
+    const bx = Math.min(W - rx - 8, Math.max(rx + 8, hc[0] + 40 * s));
+    const by = Math.min(H - ry - 8, Math.max(ry + 8, hc[1] - 215 * s));
+    g.save(); g.globalAlpha = a; g.lineCap = "round"; g.lineJoin = "round";
+    // thought trail from the head up to the bubble
+    const sx = hc[0], sy = hc[1] - 50 * s, ex = bx - 30 * s, ey = by + ry - 2 * s;
+    g.fillStyle = "rgba(30,41,99,0.95)"; g.strokeStyle = "rgba(199,210,254,0.9)"; g.lineWidth = 2.5;
+    [[0.18, 5], [0.42, 8], [0.68, 12]].forEach(([f, r]) => { g.beginPath(); g.arc(sx + (ex - sx) * f, sy + (ey - sy) * f, r * s, 0, Math.PI * 2); g.fill(); g.stroke(); });
+    // cloud outline: bumps around an ellipse, outline colour first, then fill colour
+    const bumps = []; for (let i = 0; i < 12; i++) { const ang = (i / 12) * Math.PI * 2 + 0.2; bumps.push([bx + Math.cos(ang) * rx * 0.9, by + Math.sin(ang) * ry * 0.9, 20 * s]); }
+    const cloud = (grow, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(bx, by, rx * 0.9 + grow, ry * 0.9 + grow, 0, 0, Math.PI * 2); g.fill(); bumps.forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r + grow, 0, Math.PI * 2); g.fill(); }); };
+    cloud(3, "rgba(199,210,254,0.9)"); cloud(0, "rgb(22,30,78)");
+    // dream-Jeff inside the cloud
+    g.save(); g.beginPath(); g.ellipse(bx, by, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2); g.clip();
+    const mini = this.getMini();
+    const sw = mini.W * 0.88 * mini.dpr, sh = sw / (rx / ry), srcY = mini.H * 0.1 * mini.dpr;   // zoom in on the little Jeff
+    g.drawImage(mini.canvas, mini.W * 0.06 * mini.dpr, srcY, sw, sh, bx - rx, by - ry, rx * 2, ry * 2);
+    g.restore();
+    // label
+    const label = `💭 dreaming: ${this.dreamShown.toLowerCase()}`;
+    g.font = `bold ${Math.max(11, 13 * s)}px Arial, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+    const tw = g.measureText(label).width + 16;
+    g.fillStyle = "rgba(15,23,60,0.8)"; g.beginPath(); g.roundRect(bx - tw / 2, by - ry * 0.92 + 2, tw, 22, 11); g.fill();
+    g.fillStyle = "#e0e7ff"; g.fillText(label, bx, by - ry * 0.92 + 13);
+    g.restore();
   }
 
   /* ---------- drawing ---------- */
@@ -193,6 +291,7 @@ class SharkPet {
     const g = this.ctx, W = this.W, H = this.H, s = H / 440, R = this.reaction(t);
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.lineCap = "round"; g.lineJoin = "round";
+    if (this.nightAmt > 0.01) this.drawNightBg(g, W, H, t, s);   // (undefined on the dream mini-pet, so skipped there)
 
     const rgb = this.mix([232, 244, 255], p.tcol.map((c) => c * 255), p.tint);
     const line = `rgb(${rgb})`, dim = `rgba(${rgb},0.55)`;
@@ -282,6 +381,7 @@ class SharkPet {
     // hm was captured under the figure transform of this frame
     const hc = this.headAnchor(hm, this.dpr);
     this.effects(g, p, t, hc, s, line);
+    if (this.dreamAmt > 0.01) this.drawDream(g, t, hc, s);
   }
 
   headAnchor(m, dpr) { const q = m.transformPoint(new DOMPoint(20, -8)); return [q.x / dpr, q.y / dpr]; }
