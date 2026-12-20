@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SysPet — Dune the Sand Shark</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>SysPet — <span>Your computer has feelings.</span></h1>
+    </div>
+    <div class="header-actions">
+      <button id="sound-toggle" class="btn-outline" type="button">🔊 Sound: ON</button>
+      <a href="report.html" class="btn-primary">📄 Full Hour Report</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="top-row">
+      <!-- 1. Full-Space 3D Jeff Stage -->
+      <div class="card pet-panel" id="pet-panel">
+        <div class="mood-pills" id="mood-pills">
+          <span class="pill" data-mood="Happy">happy</span>
+          <span class="pill" data-mood="Tired">tired</span>
+          <span class="pill" data-mood="Hungry">hungry</span>
+          <span class="pill" data-mood="Feverish">feverish</span>
+          <span class="pill" data-mood="Scared">scared</span>
+          <span class="pill" data-mood="Worried">worried</span>
+          <span class="pill" data-mood="Sleeping">sleeping</span>
+        </div>
+
+        <div class="stage-wrapper">
+          <div id="pet-3d-canvas"></div>
+        </div>
+      </div>
+
+      <!-- 2. Interactive Chart Box -->
+      <div class="card chart-panel">
+        <div class="chart-header">
+          <div>
+            <h2 id="chart-title">CPU Usage (%) — Last Hour</h2>
+            <p class="subtitle" id="chart-sub">Dashed red line = Threshold (20%)</p>
+          </div>
+          <span class="threshold-tag" id="threshold-tag">Threshold: 20%</span>
+        </div>
+        <div class="canvas-holder">
+          <canvas id="metric-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Six Clickable Metric Cards -->
+    <section class="metrics-row" id="metrics-row">
+      <div class="metric-card active" data-metric="cpu">
+        <div class="m-top"><span>CPU</span><span class="m-thresh">&gt;20%</span></div>
+        <div class="m-val" id="val-cpu">--%</div>
+        <div class="m-stats" id="stat-cpu">min -- / avg -- / max --</div>
+      </div>
+
+      <div class="metric-card" data-metric="mem">
+        <div class="m-top"><span>Memory</span><span class="m-thresh">&gt;75%</span></div>
+        <div class="m-val" id="val-mem">--%</div>
+        <div class="m-stats" id="stat-mem">min -- / avg -- / max --</div>
+      </div>
+
+      <div class="metric-card" data-metric="disk">
+        <div class="m-top"><span>Disk Free</span><span class="m-thresh">&lt;15%</span></div>
+        <div class="m-val" id="val-disk">--%</div>
+        <div class="m-stats" id="stat-disk">min -- / avg -- / max --</div>
+      </div>
+
+      <div class="metric-card" data-metric="load">
+        <div class="m-top"><span>Load Avg</span><span class="m-thresh">&gt;1.5</span></div>
+        <div class="m-val" id="val-load">--</div>
+        <div class="m-stats" id="stat-load">min -- / avg -- / max --</div>
+      </div>
+
+      <div class="metric-card" data-metric="temp">
+        <div class="m-top"><span>Temp</span><span class="m-thresh">&gt;75°C</span></div>
+        <div class="m-val" id="val-temp">--°C</div>
+        <div class="m-stats" id="stat-temp">min -- / avg -- / max --</div>
+      </div>
+
+      <div class="metric-card" data-metric="files">
+        <div class="m-top"><span>Open Files</span><span class="m-thresh">&gt;1200</span></div>
+        <div class="m-val" id="val-files">--</div>
+        <div class="m-stats" id="stat-files">min -- / avg -- / max --</div>
+      </div>
+    </section>
+
+    <!-- 4 & 5. error_log + Prediction -->
+    <section class="bottom-row">
+      <div class="card error-panel">
+        <div class="panel-head">
+          <h2>🚨 error_log</h2>
+          <span class="badge-count" id="alert-count">0 total</span>
+        </div>
+        <table class="clean-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Mood</th>
+              <th>Metric</th>
+              <th>Trigger Details</th>
+            </tr>
+          </thead>
+          <tbody id="error-log-body">
+            <tr><td colspan="4" class="empty-msg">No threshold alerts yet. Waters are peaceful!</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card prediction-panel">
+        <div class="panel-head">
+          <h2>🧠 Prediction</h2>
+        </div>
+        <div class="pred-status" id="pred-mood">Prediction: Happy</div>
+        <p class="pred-reason" id="pred-reason">Analyzing moving average and trend from history.csv...</p>
+        <div class="guard-mini">
+          <strong>🛡️ Guard Dog:</strong> <span id="guard-status">SAFE — All checks clear.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mood Changes Table -->
+    <section class="card table-panel">
+      <div class="panel-head">
+        <h2>🦈 Mood Changes</h2>
+      </div>
+      <table class="clean-table">
+        <thead>
+          <tr>
+            <th>Old Mood</th>
+            <th>New Mood</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody id="mood-history-body">
+          <tr><td colspan="3" class="empty-msg">Monitoring started — waiting for mood transitions...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="pet2d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
