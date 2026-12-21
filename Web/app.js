@@ -2,13 +2,54 @@
 const DATA_BASE = "../data/";
 const pet3D = new SharkPet("pet-3d-canvas");
 
+// ===== Thresholds: read from the senses config, NOT written here =====
+// 1) ../data/thresholds.json  (written by run_all.sh, includes any value you changed when starting)
+// 2) ../collector/config.env  (the senses file, parsed here as a fallback)
+// 3) the defaults below, if neither file can be read
+const TH = { cpu: 20, mem: 75, disk: 15, load: 1.5, temp: 75, files: 1200 };
+const ENV_TO_TH = { TIRED_CPU: "cpu", FEVER_MEM: "mem", HUNGRY_DISK: "disk", TIRED_LOAD: "load", FEVER_TEMP: "temp", FEVER_FILES: "files" };
+
+async function loadThresholds() {
+  let src = null;
+  try {
+    const r = await fetch("../data/thresholds.json?t=" + Date.now());
+    if (r.ok) src = await r.json();
+  } catch (_) {}
+  if (!src) {
+    try {
+      const r = await fetch("../collector/config.env?t=" + Date.now());
+      if (r.ok) {
+        src = {};
+        (await r.text()).replace(/\r/g, "").split("\n").forEach((line) => {
+          const m = line.match(/^\s*([A-Z_]+)="\$\{[A-Z_]+:-([^}]*)\}"/);
+          if (m && ENV_TO_TH[m[1]]) src[ENV_TO_TH[m[1]]] = m[2];
+        });
+      }
+    } catch (_) {}
+  }
+  if (src) {
+    Object.keys(TH).forEach((k) => {
+      const v = parseFloat(src[k]);
+      if (!Number.isNaN(v)) TH[k] = v;
+    });
+  }
+  Object.keys(TH).forEach((k) => { METRIC_META[k].threshold = TH[k]; });
+  // update the little labels on the six cards
+  const lab = { cpu: ">", mem: ">", disk: "<", load: ">", temp: ">", files: ">" };
+  const unit = { cpu: "%", mem: "%", disk: "%", load: "", temp: "°C", files: "" };
+  Object.keys(TH).forEach((k) => {
+    const el = document.querySelector(`.metric-card[data-metric="${k}"] .m-thresh`);
+    if (el) el.textContent = `${lab[k]}${TH[k]}${unit[k]}`;
+  });
+}
+
 const METRIC_META = {
-  cpu:   { label: "CPU Usage (%)",     idx: 2, threshold: 20,   unit: "%",  color: "#0284c7" },
-  mem:   { label: "Memory Usage (%)",  idx: 3, threshold: 75,   unit: "%",  color: "#7c3aed" },
-  disk:  { label: "Free Disk (%)",     idx: 4, threshold: 15,   unit: "%",  color: "#ea580c" },
-  load:  { label: "Load Average (1m)", idx: 5, threshold: 1.5,  unit: "",   color: "#0d9488" },
-  temp:  { label: "Temperature (°C)",  idx: 6, threshold: 75,   unit: "°C", color: "#dc2626" },
-  files: { label: "Open Files",        idx: 7, threshold: 1200, unit: "",   color: "#2563eb" }
+  cpu:   { label: "CPU Usage (%)",     idx: 2, threshold: TH.cpu,   unit: "%",  color: "#0284c7" },
+  mem:   { label: "Memory Usage (%)",  idx: 3, threshold: TH.mem,   unit: "%",  color: "#7c3aed" },
+  disk:  { label: "Free Disk (%)",     idx: 4, threshold: TH.disk,  unit: "%",  color: "#ea580c" },
+  load:  { label: "Load Average (1m)", idx: 5, threshold: TH.load,  unit: "",   color: "#0d9488" },
+  temp:  { label: "Temperature (°C)",  idx: 6, threshold: TH.temp,  unit: "°C", color: "#dc2626" },
+  files: { label: "Open Files",        idx: 7, threshold: TH.files, unit: "",   color: "#2563eb" }
 };
 
 // ===== Night mode: from NIGHT_START:00 to NIGHT_END:00 (browser local time) Jeff sleeps and dreams =====
@@ -199,6 +240,7 @@ function applyRowData(rows) {
 
 async function pollSystem() {
   try {
+    await loadThresholds();          // re-read every poll, so a changed threshold shows up within 5 s
     let res = await fetch(DATA_BASE + "history.csv?t=" + Date.now());
     if (!res.ok) res = await fetch(DATA_BASE + "cpu.csv?t=" + Date.now());   // collector default name
     if (!res.ok) throw new Error("history.csv / cpu.csv not found yet");
@@ -262,15 +304,15 @@ async function pollSystem() {
     if (guard.status === "SCARED") {
       nextMood = "Scared";
       reason = guard.reason;
-    } else if (openFiles > 1200 || mem > 75) {
+    } else if (openFiles > TH.files || mem > TH.mem) {
       nextMood = "Feverish";
-      reason = openFiles > 1200 ? `Open files (${openFiles}) > 1200` : `Memory (${mem}%) > 75%`;
-    } else if (diskFree < 15) {
+      reason = openFiles > TH.files ? `Open files (${openFiles}) > ${TH.files}` : `Memory (${mem}%) > ${TH.mem}%`;
+    } else if (diskFree < TH.disk) {
       nextMood = "Hungry";
-      reason = `Free disk (${diskFree}%) < 15%`;
-    } else if (cpu > 20 || load1 > 1.5) {
+      reason = `Free disk (${diskFree}%) < ${TH.disk}%`;
+    } else if (cpu > TH.cpu || load1 > TH.load) {
       nextMood = "Tired";
-      reason = cpu > 20 ? `CPU (${cpu}%) > 20%` : `Load1 (${load1}) > 1.5`;
+      reason = cpu > TH.cpu ? `CPU (${cpu}%) > ${TH.cpu}%` : `Load1 (${load1}) > ${TH.load}`;
     } else if (brain.mood === "Worried") {
       nextMood = "Worried";
       reason = brain.reason;

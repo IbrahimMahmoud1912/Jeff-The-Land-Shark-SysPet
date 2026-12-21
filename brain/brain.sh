@@ -8,6 +8,9 @@ REPORT_FILE="$PROJECT_DIR/report.html"
 
 mkdir -p "$PROJECT_DIR/data"
 
+# thresholds come from the senses config (collector/config.env), so brain, web and collector always agree
+source "$PROJECT_DIR/collector/config.env"
+
 while true; do
     if [ -f "$HISTORY_FILE" ]; then
         CLEAN_LINES=$(tr -d '\r' < "$HISTORY_FILE" | grep -v '^$' | grep -v '^time|')
@@ -18,7 +21,7 @@ while true; do
             # Prediction (uses real timestamps, not sample counts):
             #  1) metric already over its threshold -> prediction = that mood (Tired / Hungry / Feverish), says if still rising
             #  2) not over yet but a trend line (checked on the last 2 min AND the last 10 min) crosses it within 30 min -> Worried
-            PRED_JSON=$(printf "%s\n" "$CLEAN_LINES" | tail -n 150 | awk -F'|' '
+            PRED_JSON=$(printf "%s\n" "$CLEAN_LINES" | tail -n 150 | awk -F'|' -v ths="$TIRED_CPU,$FEVER_MEM,$HUNGRY_DISK,$TIRED_LOAD,$FEVER_TEMP,$FEVER_FILES" '
             function trim(x){ gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
             function isnum(x){ return x ~ /^-?[0-9]+(\.[0-9]+)?$/ }
             function json_esc(x){ gsub(/\\/, "\\\\", x); gsub(/"/, "\\\"", x); return x }
@@ -53,7 +56,7 @@ while true; do
                 if (n < 6) { print "{\"mood\":\"Happy\",\"reason\":\"Gathering initial ocean data...\"}"; exit }
                 last = e[n]
                 split("CPU,Memory,Free disk,Load,Temp,Open files", name, ",")
-                split("20,75,15,1.5,85,1200", th, ",")
+                split(ths, th, ",")
                 split("1,1,-1,1,1,1", dir, ",")
                 split("Tired,Feverish,Hungry,Tired,Feverish,Feverish", mood, ",")
                 split("2,3,2,1,4,3", pri, ",")                 # Temp Feverish(4) > Feverish(3) > Hungry(2) > Tired(1)

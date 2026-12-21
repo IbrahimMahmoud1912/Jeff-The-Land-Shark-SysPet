@@ -131,7 +131,7 @@ class SharkPet {
 
   setNight(on) { this.night = !!on; }
 
-  setExtraMetricState(n) { this.extraMetricStress = (Number(n) || 0) > 1200; }
+  setExtraMetricState(n) { this.extraMetricStress = (Number(n) || 0) > (typeof TH !== "undefined" ? TH.files : 1200); }
 
   playMoodSound(mood) {
     try {
