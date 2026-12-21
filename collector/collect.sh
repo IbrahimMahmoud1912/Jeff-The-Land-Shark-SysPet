@@ -53,6 +53,11 @@ get_temp() {
         best=$(sensors 2>/dev/null | awk '/^(Package id 0|Tctl|CPU|temp1):/ {
       if (match($0, /\+[0-9]+(\.[0-9]+)?/)) { print int(substr($0, RSTART+1, RLENGTH-1)); exit } }')
   fi
+  if [[ -z "$best" ]] && [[ -f "$DIR/get_temp.sh" ]]; then
+    best=$(bash "$DIR/get_temp.sh" 2>/dev/null)
+    [[ "$best" =~ ^[0-9]+$ ]] || best=""
+  fi
+
   echo "${best:-NA}"
 }
 
