@@ -7,7 +7,7 @@ AUTH_LOG="/var/log/auth.log"
 
 CPU_LIMIT=50
 INTERVAL=5
-KNOWN_PROCS="bash sh sleep awk sed grep yes ps sha256sum"
+KNOWN_PROCS="bash sh sleep awk sed grep ss ps sha256sum"
 
 # Important project files to watch (unmatched globs and missing files are skipped)
 WATCH_FILES=(
