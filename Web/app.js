@@ -1,8 +1,6 @@
 // Page lives in <project>/web/, the backend writes to <project>/data/
 const DATA_BASE = "../data/";
 const pet3D = new SharkPet("pet-3d-canvas");
-let manualMood = null;
-let manualUntil = 0;
 
 const METRIC_META = {
   cpu:   { label: "CPU Usage (%)",     idx: 2, threshold: 20,   unit: "%",  color: "#0284c7" },
@@ -16,17 +14,16 @@ const METRIC_META = {
 // ===== Night mode: from NIGHT_START:00 to NIGHT_END:00 (browser local time) Jeff sleeps and dreams =====
 const NIGHT_START = 20;
 const NIGHT_END = 6;
-let timeMode = "auto";            // "auto" | "night" | "day"  (button in the header, to preview without waiting)
 
 function clockIsNight() {
   const h = new Date().getHours();
   return h >= NIGHT_START || h < NIGHT_END;
 }
 
+// Starts automatic (follows the clock). The header button flips day <-> night by hand.
+let nightOverride = null;                 // null = follow the clock, true/false = chosen with the button
 function isNightNow() {
-  if (timeMode === "night") return true;
-  if (timeMode === "day") return false;
-  return clockIsNight();                  // auto: follow the clock
+  return nightOverride === null ? clockIsNight() : nightOverride;
 }
 
 let selectedMetric = "cpu";
@@ -46,40 +43,21 @@ if (soundBtn) {
   });
 }
 
-// Button 1: Auto <-> Forced. Auto = day/night follows the clock. Forced starts from the current look.
-const modeBtn = document.getElementById("mode-toggle");
-if (modeBtn) {
-  modeBtn.addEventListener("click", () => {
-    timeMode = timeMode === "auto" ? (clockIsNight() ? "night" : "day") : "auto";
-    refreshPet();
-  });
-}
-
-// Button 2: Day <-> Night. Only works while the mode is Forced (in Auto the clock decides).
-const nightBtn = document.getElementById("night-toggle");
-if (nightBtn) {
-  nightBtn.addEventListener("click", () => {
-    if (timeMode === "auto") return;
-    timeMode = timeMode === "night" ? "day" : "night";
-    refreshPet();
-  });
-}
-
 // the pet tells us which mood it is dreaming about -> highlight that pill
 pet3D.onDream = (m) => {
   document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("dreaming", !!m && p.dataset.mood === m));
 };
 
-// Click a mood pill to preview that mood for 20 seconds.
-document.querySelectorAll(".pill").forEach((pill) => {
-  pill.addEventListener("click", () => {
-    if (isNightNow()) return;                 // Jeff is asleep - no waking him with previews
-    manualMood = pill.dataset.mood;
-    manualUntil = Date.now() + 20000;
-    pet3D.setMood(manualMood);
-    document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p === pill));
+// The mood pills only DISPLAY Jeff's current mood: they are not clickable.
+
+// Day / Night button
+const nightBtn = document.getElementById("night-toggle");
+if (nightBtn) {
+  nightBtn.addEventListener("click", () => {
+    nightOverride = !isNightNow();
+    refreshPet();
   });
-});
+}
 
 document.querySelectorAll(".metric-card").forEach((card) => {
   card.addEventListener("click", () => {
@@ -343,23 +321,16 @@ async function pollSystem() {
 // A security scare (Scared) still wakes Jeff up at night.
 function refreshPet() {
   const night = isNightNow();
-  const manualActive = !night && manualMood && Date.now() < manualUntil;   // previews only by day
   let shown = currentMood;
   if (night) shown = "Sleeping";            // at night Jeff ALWAYS sleeps (even a scare becomes a nightmare)
-  if (manualActive) shown = manualMood;
 
   pet3D.dreamAbout = currentMood;           // what he dreams about first
   pet3D.setNight(night);
   pet3D.setMood(shown);
 
   document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p.dataset.mood === shown));
+  if (nightBtn) nightBtn.textContent = night ? "🌙 Night" : "☀️ Day";
 
-  if (modeBtn) modeBtn.textContent = timeMode === "auto" ? "🕒 Mode: Auto" : "📌 Mode: Forced";
-  if (nightBtn) {
-    nightBtn.textContent = night ? "🌙 Night" : "☀️ Day";
-    nightBtn.disabled = timeMode === "auto";
-    nightBtn.title = timeMode === "auto" ? "Switch Mode to Forced to choose day or night yourself" : "Click to switch day / night";
-  }
 }
 
 function parseAlert(line) {
