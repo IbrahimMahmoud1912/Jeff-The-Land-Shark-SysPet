@@ -21,7 +21,7 @@ while true; do
             # Prediction (uses real timestamps, not sample counts):
             #  1) metric already over its threshold -> prediction = that mood (Tired / Hungry / Feverish), says if still rising
             #  2) not over yet but a trend line (checked on the last 2 min AND the last 10 min) crosses it within 30 min -> Worried
-            PRED_JSON=$(printf "%s\n" "$CLEAN_LINES" | tail -n 150 | awk -F'|' -v ths="$TIRED_CPU,$FEVER_MEM,$HUNGRY_DISK,$TIRED_LOAD,$FEVER_TEMP,$FEVER_FILES" '
+            PRED_JSON=$(printf "%s\n" "$CLEAN_LINES" | tail -n 150 | awk -F'|' -v ths="$TIRED_CPU,$FEVER_MEM,$HUNGRY_DISK,$TIRED_LOAD,$FEVER_TEMP,$FEVER_FILES,$BOARD_CPU" '
             function trim(x){ gsub(/^[ \t]+|[ \t]+$/, "", x); return x }
             function isnum(x){ return x ~ /^-?[0-9]+(\.[0-9]+)?$/ }
             function json_esc(x){ gsub(/\\/, "\\\\", x); gsub(/"/, "\\\"", x); return x }

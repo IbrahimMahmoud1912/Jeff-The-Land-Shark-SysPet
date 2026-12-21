@@ -2,7 +2,7 @@
  * A jointed stick figure with a shark head. Every mood is a pose function of time;
  * the controller blends between them so mood changes ease in. */
 
-const MOODS = ["Happy", "Tired", "Hungry", "Feverish", "Scared", "Worried", "Sleeping"];
+const MOODS = ["Happy", "Tired", "Hungry", "Feverish", "Scared", "Worried", "Bored", "Sleeping"];
 
 const NEUTRAL = {
   x: 0, hop: 0, lean: 0, face: 1, headPitch: 0, lie: 0, shiver: 0, breath: 0,
@@ -14,7 +14,7 @@ const NEUTRAL = {
 };
 const KEYS = Object.keys(NEUTRAL);
 // Night / dream settings: while Jeff sleeps at night, his dream bubble plays these moods one after another.
-const DREAM_ORDER = ["Happy", "Hungry", "Tired", "Worried", "Feverish", "Scared"];
+const DREAM_ORDER = ["Happy", "Hungry", "Tired", "Worried", "Feverish", "Scared", "Bored"];
 const DREAM_SECS = 6;   // seconds per dream mood
 const P = (o) => Object.assign({}, NEUTRAL, o);
 const bump = (x, a, b) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -81,6 +81,15 @@ const POSES = {
       tintAmt: 0.5, tr: 1, tg: 0.9, tb: 0.5, vSweat: 1
     });
   },
+  Bored: (t) => P({
+    x: Math.sin(t * 0.5) * 4, lean: 0.18, headPitch: 0.24, breath: Math.sin(t * 1.8) * 0.03,
+    eyeClose: 0.22, pupil: 0.85, lookX: Math.sin(t * 0.7) * 0.7, lookY: 0.25,
+    browTilt: -0.15, browY: 1, jaw: 0.02, smile: -0.15,
+    tail1: -0.4 + Math.sin(t * 1.1) * 0.08, tail2: -0.2,
+    a1: 0.25, a1e: 0.1, a2: -0.15, a2e: 0.1,
+    l1: 0.05, l1k: 0.12, r1: -0.05, r1k: 0.12,
+    tintAmt: 0.35, tr: 0.75, tg: 0.8, tb: 0.88
+  }),
   Sleeping: (t) => P({
     lie: 1, x: 0, breath: Math.sin(t * 1.6) * 0.06, eyeClose: 1, browTilt: 0.1, jaw: 0.1 + Math.sin(t * 1.6) * 0.05, smile: 0.25, blush: 0.3,
     tail1: -1.32 + Math.sin(t * 0.8) * 0.05, tail2: Math.sin(t * 0.8 - 1) * 0.1, a1: 0.02, a1e: 0, a2: -0.02, a2e: 0, l1: 0, l1k: 0, r1: 0, r1k: 0,
@@ -152,6 +161,7 @@ class SharkPet {
         Feverish: () => [0, 0.18, 0.36].forEach((d) => tone("sine", [[240, 0], [170, 0.14]], 0.16, 0.14, d)),
         Scared: () => tone("sawtooth", [[900, 0], [1100, 0.1], [420, 0.4]], 0.45, 0.14),
         Worried: () => { tone("triangle", [[440, 0]], 0.18, 0.14); tone("triangle", [[330, 0]], 0.3, 0.14, 0.22); },
+        Bored: () => tone("triangle", [[260, 0], [220, 0.35]], 0.4, 0.09),
         Sleeping: () => tone("sine", [[200, 0], [150, 0.5], [120, 1.0]], 1.1, 0.1)
       };
       (S[mood] || (() => {}))();
@@ -178,7 +188,7 @@ class SharkPet {
     const dt = t - this.kick.t0; if (dt > 2) return { hop: 0, lean: 0 };
     const env = Math.exp(-dt * 3.5), m = this.kick.mood;
     if (m === "Happy" || m === "Scared" || m === "Hungry") return { hop: env * (m === "Scared" ? 70 : 55) * Math.abs(Math.sin(dt * 11)), lean: 0 };
-    if (m === "Tired" || m === "Sleeping") return { hop: 0, lean: env * 0.2 * Math.sin(Math.min(dt * 3, Math.PI)) };
+    if (m === "Tired" || m === "Sleeping" || m === "Bored") return { hop: 0, lean: env * 0.15 * Math.sin(Math.min(dt * 3, Math.PI)) };
     return { hop: 0, lean: env * 0.2 * Math.sin(dt * 20) };
   }
 

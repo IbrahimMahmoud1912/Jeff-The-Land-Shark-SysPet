@@ -255,9 +255,8 @@ async function pollSystem() {
     if (!lines.length) throw new Error("No metric rows yet");
 
     const parsedRows = lines.map((l) => l.split("|").map((s) => s.trim()));
-        const { cpu, mem, diskFree, load1, tempVal, openFiles } = applyRowData(parsedRows);
+    const { cpu, mem, diskFree, load1, tempVal, openFiles } = applyRowData(parsedRows);
     const hasTemp = !Number.isNaN(tempVal);
-
 
     // Shared alerts file written by collect/alert.sh AND guard.sh:
     //   collector: time|epoch|mood|metric|value|reason
@@ -306,17 +305,19 @@ async function pollSystem() {
     if (guard.status === "SCARED") {
       nextMood = "Scared";
       reason = guard.reason;
-     } else if (hasTemp ? tempVal > TH.temp : (openFiles > TH.files || mem > TH.mem)) {
+    } else if (hasTemp ? tempVal > TH.temp : (openFiles > TH.files || mem > TH.mem)) {
       nextMood = "Feverish";
       if (hasTemp) reason = `Temp (${tempVal}°C) > ${TH.temp}°C`;
       else reason = openFiles > TH.files ? `Open files (${openFiles}) > ${TH.files}` : `Memory (${mem}%) > ${TH.mem}%`;
-
     } else if (diskFree < TH.disk) {
       nextMood = "Hungry";
       reason = `Free disk (${diskFree}%) < ${TH.disk}%`;
     } else if (cpu > TH.cpu || load1 > TH.load) {
       nextMood = "Tired";
       reason = cpu > TH.cpu ? `CPU (${cpu}%) > ${TH.cpu}%` : `Load1 (${load1}) > ${TH.load}`;
+    } else if (brain.mood === "Bored") {
+      nextMood = "Bored";
+      reason = brain.reason;
     } else if (brain.mood === "Worried") {
       nextMood = "Worried";
       reason = brain.reason;
@@ -376,7 +377,6 @@ function refreshPet() {
 
   document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p.dataset.mood === shown));
   if (nightBtn) nightBtn.textContent = night ? "🌙 Night" : "☀️ Day";
-
 }
 
 function parseAlert(line) {

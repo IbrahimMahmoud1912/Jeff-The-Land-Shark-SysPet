@@ -125,6 +125,13 @@ body {
   box-shadow: 0 0 12px rgba(125, 211, 252, 0.7);
 }
 
+.pill[data-mood="Bored"].active {
+  background: #cbd5e1;
+  color: #0f2942;
+  border-color: #e2e8f0;
+  box-shadow: 0 0 10px rgba(203, 213, 225, 0.5);
+}
+
 .pill.dreaming {
   color: #e0e7ff;
   background: rgba(99, 102, 241, 0.55);
