@@ -1,0 +1,11 @@
+user=ibrahim host=Ibrahim
+12:42:00 CPU: started (6 workers on 12 cores, 120s)
+12:43:28 CPU: stopped
+12:43:58 DISK: started (1G file at /home/ibrahim/syspet_big.tmp, free before: 99%)
+12:43:58 DISK: file created (free now: 99%)
+12:44:58 DISK: file removed
+12:45:28 MEMORY: started (3522 MB via /dev/shm, 60s)
+12:45:32 MEMORY: allocated
+12:46:32 MEMORY: released
+12:46:32 HISTORY: 55 lines saved to /home/ibrahim/jeff/evidence/stress-diary/ibrahim-Ibrahim-history.csv
+12:46:32 DONE: stress test complete
