@@ -18,11 +18,15 @@ const NIGHT_START = 20;
 const NIGHT_END = 6;
 let timeMode = "auto";            // "auto" | "night" | "day"  (button in the header, to preview without waiting)
 
+function clockIsNight() {
+  const h = new Date().getHours();
+  return h >= NIGHT_START || h < NIGHT_END;
+}
+
 function isNightNow() {
   if (timeMode === "night") return true;
   if (timeMode === "day") return false;
-  const h = new Date().getHours();
-  return h >= NIGHT_START || h < NIGHT_END;
+  return clockIsNight();                  // auto: follow the clock
 }
 
 let selectedMetric = "cpu";
@@ -42,10 +46,21 @@ if (soundBtn) {
   });
 }
 
+// Button 1: Auto <-> Forced. Auto = day/night follows the clock. Forced starts from the current look.
+const modeBtn = document.getElementById("mode-toggle");
+if (modeBtn) {
+  modeBtn.addEventListener("click", () => {
+    timeMode = timeMode === "auto" ? (clockIsNight() ? "night" : "day") : "auto";
+    refreshPet();
+  });
+}
+
+// Button 2: Day <-> Night. Only works while the mode is Forced (in Auto the clock decides).
 const nightBtn = document.getElementById("night-toggle");
 if (nightBtn) {
   nightBtn.addEventListener("click", () => {
-    timeMode = timeMode === "auto" ? "night" : timeMode === "night" ? "day" : "auto";
+    if (timeMode === "auto") return;
+    timeMode = timeMode === "night" ? "day" : "night";
     refreshPet();
   });
 }
@@ -339,11 +354,11 @@ function refreshPet() {
 
   document.querySelectorAll(".pill").forEach((p) => p.classList.toggle("active", p.dataset.mood === shown));
 
+  if (modeBtn) modeBtn.textContent = timeMode === "auto" ? "🕒 Mode: Auto" : "📌 Mode: Forced";
   if (nightBtn) {
-    nightBtn.textContent =
-      timeMode === "night" ? "🌙 Night (forced)" :
-      timeMode === "day"   ? "☀️ Day (forced)" :
-      night ? "🌙 Auto (night)" : "☀️ Auto (day)";
+    nightBtn.textContent = night ? "🌙 Night" : "☀️ Day";
+    nightBtn.disabled = timeMode === "auto";
+    nightBtn.title = timeMode === "auto" ? "Switch Mode to Forced to choose day or night yourself" : "Click to switch day / night";
   }
 }
 

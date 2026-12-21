@@ -334,3 +334,4 @@ body {
   .top-row, .bottom-row { grid-template-columns: 1fr; }
   .metrics-row { grid-template-columns: repeat(3, 1fr); }
 }
+.btn-outline:disabled { opacity: 0.55; cursor: not-allowed; }
