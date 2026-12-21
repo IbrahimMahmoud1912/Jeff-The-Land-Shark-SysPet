@@ -1,0 +1,11 @@
+user=yoyo host=Lelouch
+16:06:08 CPU: started (4 workers on 8 cores, 120s)
+16:08:08 CPU: stopped
+16:08:38 DISK: started (1G file at /home/yoyo/syspet_big.tmp, free before: 99%)
+16:08:38 DISK: file created (free now: 99%)
+16:09:38 DISK: file removed
+16:10:08 MEMORY: started (3517 MB via /dev/shm, 60s)
+16:10:12 MEMORY: allocated
+16:11:12 MEMORY: released
+16:11:12 HISTORY: 63 lines saved to /mnt/d/jeff/evidence/stress-diary/yoyo-Lelouch-history.csv
+16:11:12 DONE: stress test complete
